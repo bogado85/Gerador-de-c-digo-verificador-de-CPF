@@ -43,6 +43,34 @@ export function completeCPF(base9: string): { digit1: number; digit2: number; fu
 }
 
 /**
+ * Checks if all digits in the CPF are the same (invalid in real scenarios).
+ */
+export function isRepetitive(cpf: string): boolean {
+  return /^(.)\1+$/.test(cpf);
+}
+
+/**
+ * Gets the state/region based on the 9th digit of the CPF.
+ */
+export function getCPFRegion(cpf: string): string {
+  if (cpf.length < 9) return 'Unknown';
+  const regionDigit = cpf[8];
+  const regions: Record<string, string> = {
+    '1': 'DF, GO, MS, MT, TO',
+    '2': 'AC, AM, AP, PA, RO, RR',
+    '3': 'CE, MA, PI',
+    '4': 'AL, PB, PE, RN',
+    '5': 'BA, SE',
+    '6': 'MG',
+    '7': 'ES, RJ',
+    '8': 'SP',
+    '9': 'PR, SC',
+    '0': 'RS',
+  };
+  return regions[regionDigit] || 'Other';
+}
+
+/**
  * Formats a 11-digit CPF string with dots and hyphen.
  * @param cpf 11-digit string
  */

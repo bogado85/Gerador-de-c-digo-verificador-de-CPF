@@ -15,15 +15,21 @@ import {
   Trash2, 
   Info,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ShieldCheck,
+  ShieldAlert,
+  MapPin,
+  Settings2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { completeCPF, formatCPF } from './lib/cpf-utils';
+import { completeCPF, formatCPF, isRepetitive, getCPFRegion } from './lib/cpf-utils';
 
 interface CPFResult {
   base: string;
   full: string;
   formatted: string;
+  isPotentialReal: boolean;
+  region: string;
   error?: string;
 }
 
@@ -32,6 +38,7 @@ export default function App() {
   const [results, setResults] = useState<CPFResult[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shouldValidate, setShouldValidate] = useState(true);
 
   const lines = useMemo(() => {
     return inputText.split('\n').map(l => l.trim()).filter(l => l !== '');
@@ -51,16 +58,21 @@ export default function App() {
           }
           const base9 = clean.substring(0, 9);
           const { full } = completeCPF(base9);
+          
           return {
             base: base9,
             full: full,
-            formatted: formatCPF(full)
+            formatted: formatCPF(full),
+            isPotentialReal: !isRepetitive(full),
+            region: getCPFRegion(full)
           };
         } catch (err: any) {
           return {
             base: line,
             full: '',
             formatted: '',
+            isPotentialReal: false,
+            region: '',
             error: err.message
           };
         }
@@ -154,9 +166,20 @@ export default function App() {
               <FileText size={14} className="text-accent" />
               Source Batch
             </h2>
-            <span className="text-[10px] font-mono text-accent bg-accent/10 px-2 py-0.5 rounded border border-accent/20">
-              {lines.length} items
-            </span>
+            <div className="flex items-center gap-4">
+              <label className="flex items-center gap-2 cursor-pointer group">
+                <span className="text-[9px] font-bold text-text-secondary uppercase tracking-widest group-hover:text-accent transition-colors">Validate Real-World</span>
+                <button 
+                  onClick={() => setShouldValidate(!shouldValidate)}
+                  className={`w-8 h-4 rounded-full transition-colors relative ${shouldValidate ? 'bg-accent' : 'bg-zinc-800 border border-border-dim'}`}
+                >
+                  <div className={`absolute top-0.5 w-3 h-3 rounded-full transition-all ${shouldValidate ? 'left-4.5 bg-bg' : 'left-0.5 bg-zinc-600'}`} />
+                </button>
+              </label>
+              <span className="text-[10px] font-mono text-accent bg-accent/10 px-2 py-0.5 rounded border border-accent/20">
+                {lines.length} items
+              </span>
+            </div>
           </div>
           
           <div className="flex-1 relative">
@@ -217,11 +240,12 @@ export default function App() {
 
           <div className="flex-1 overflow-hidden flex flex-col bg-zinc-900/50">
             {/* Table Header */}
-            <div className="grid grid-cols-[60px_1fr_100px_120px] px-6 py-3 border-b border-border-dim/50 text-[10px] font-bold text-text-secondary uppercase tracking-widest bg-black/20">
+            <div className="grid grid-cols-[60px_1fr_80px_100px_100px] px-6 py-3 border-b border-border-dim/50 text-[10px] font-bold text-text-secondary uppercase tracking-widest bg-black/20">
               <div className="text-center">ID</div>
-              <div>Base Sequence</div>
-              <div className="text-center">DVs (2)</div>
-              <div>Status</div>
+              <div>Sequence</div>
+              <div className="text-center text-accent">DV</div>
+              <div>{shouldValidate ? 'Origin' : 'Status'}</div>
+              <div>{shouldValidate ? 'Validation' : ''}</div>
             </div>
 
             <div className="flex-1 overflow-y-auto divide-y divide-border-dim/30">
@@ -237,27 +261,48 @@ export default function App() {
                       key={idx}
                       initial={{ opacity: 0, y: 5 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="grid grid-cols-[60px_1fr_100px_120px] px-6 py-3 items-center group hover:bg-accent/5 transition-colors font-mono"
+                      className="grid grid-cols-[60px_1fr_80px_100px_100px] px-6 py-3 items-center group hover:bg-accent/5 transition-colors font-mono"
                     >
                       <div className="text-center text-[10px] text-text-secondary">{String(idx + 1).padStart(3, '0')}</div>
                       
                       {res.error ? (
-                        <div className="col-span-3 flex items-center gap-2 text-red-400">
+                        <div className="col-span-4 flex items-center gap-2 text-red-400">
                           <AlertCircle size={14} />
                           <span className="text-xs">{res.error} - {res.base}</span>
                         </div>
                       ) : (
                         <>
-                          <div className="text-sm text-text-primary tracking-wider">{formatCPF(res.full).split('-')[0]}</div>
+                          <div className="text-sm text-text-primary tracking-wider truncate" title={res.formatted}>
+                             {formatCPF(res.full).split('-')[0]}
+                          </div>
                           <div className="text-center text-sm font-bold text-accent drop-shadow-[0_0_8px_rgba(0,229,255,0.4)]">
                             {res.full.slice(-2)}
                           </div>
-                          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-text-secondary">
-                            <span className="relative flex h-1.5 w-1.5 shrink-0">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-40"></span>
-                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent shadow-[0_0_5px_var(--color-accent)]"></span>
-                            </span>
-                            Ready
+                          
+                          <div className="text-[9px] font-bold text-text-secondary truncate pr-2 uppercase" title={res.region}>
+                            {shouldValidate ? (
+                              <div className="flex items-center gap-1">
+                                <MapPin size={10} className="text-zinc-600" />
+                                <span className="truncate">{res.region.split(',')[0]}</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="relative flex h-1.5 w-1.5">
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-40"></span>
+                                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent shadow-[0_0_5px_var(--color-accent)]"></span>
+                                </span>
+                                Ready
+                              </div>
+                            )}
+                          </div>
+
+                          <div>
+                            {shouldValidate && (
+                              <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-tighter ${res.isPotentialReal ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-orange-500/10 text-orange-400 border border-orange-500/20'}`}>
+                                {res.isPotentialReal ? <ShieldCheck size={10} /> : <ShieldAlert size={10} />}
+                                {res.isPotentialReal ? 'Legal' : 'Test Only'}
+                              </div>
+                            )}
                           </div>
                         </>
                       )}
