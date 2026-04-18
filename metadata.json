@@ -1,0 +1,6 @@
+{
+  "name": "Gerador de Verificadores de CPF",
+  "description": "Ferramenta para completar CPFs com os dígitos verificadores faltantes em lote (até 1000 números).",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
